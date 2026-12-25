@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Local Xiaomi camera streaming, login wizard, and DID discovery bridge." />
+  <title>MiCam: Local Xiaomi Camera Bridge</title>
+  <style>/* hallmark: v2.0.0 | theme: graphite-custom | scope: app | genre: modern-minimal | signature: mono tabular DID and RTSP records */
+    /* critique: keep chrome monochrome and quiet so live camera feeds carry all color; zero decorative dots, glows, or eyebrows */
+
+    :root {
+      --bg: #111214;
+      --surface: #17191c;
+      --surface-raised: #1f2227;
+      --surface-hover: #282c33;
+      --line: rgba(255, 255, 255, 0.09);
+      --line-strong: rgba(255, 255, 255, 0.18);
+      --text: #f3f4f6;
+      --text-soft: #bfc4cd;
+      --text-muted: #989fa9;
+      --accent: #e06c3a;
+      --ok: #65b283;
+      --ok-line: rgba(101, 178, 131, 0.45);
+      --err: #e0766e;
+      --err-line: rgba(224, 118, 110, 0.45);
+      --captcha-bg: #f5f5f5;
+      --video-bg: #0a0b0c;
+      --primary-hover: #e1e3e8;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --ease: cubic-bezier(0.2, 0, 0, 1);
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      overflow-x: clip;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 16px;
+      line-height: 1.5;
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .shell {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 20px 24px 64px;
+    }
+
+    @media (max-width: 640px) {
+      .shell { padding: 16px 16px 48px; }
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--line);
+      margin-bottom: 24px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .mark {
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      background: var(--surface-raised);
+      border: 1px solid var(--line-strong);
+      display: grid;
+      place-items: center;
+      color: var(--accent);
+      flex: 0 0 auto;
+    }
+
+    .mark svg { display: block; }
+
+    .brand-name {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      line-height: 1.2;
+      overflow-wrap: break-word;
+      min-width: 0;
+    }
+
+    .brand-sub {
+      font-size: 13px;
+      color: var(--text-muted);
+      line-height: 1.3;
+    }
+
+    .nav-right {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .count-label {
+      font-size: 13px;
+      font-family: var(--font-sans);
+      font-variant-numeric: tabular-nums;
+      color: var(--text-soft);
+    }
+
+    .nav-link {
+      font-size: 14px;
+      color: var(--text-soft);
+      text-decoration: none;
+      padding: 8px 4px;
+      min-height: 40px;
+      display: inline-flex;
+      align-items: center;
+      transition: color 140ms var(--ease);
+    }
+
+    .nav-link:hover { color: var(--text); }
+
+    .tabs {
+      display: inline-flex;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 10px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      margin-bottom: 24px;
+      max-width: 100%;
+      overflow-x: auto;
+    }
+
+    .tab {
+      min-height: 40px;
+      padding: 0 16px;
+      border: 1px solid transparent;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--text-soft);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 140ms var(--ease), color 140ms var(--ease), border-color 140ms var(--ease);
+    }
+
+    .tab:hover { color: var(--text); }
+
+    .tab.active {
+      background: var(--surface-raised);
+      border-color: var(--line);
+      color: var(--text);
+    }
+
+    .card {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 24px;
+      min-width: 0;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+      gap: 16px;
+    }
+
+    .split {
+      display: grid;
+      grid-template-columns: minmax(0, 440px) minmax(0, 1fr);
+      gap: 16px;
+      align-items: start;
+    }
+
+    .discover-form {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+      gap: 16px;
+      align-items: end;
+    }
+
+    @media (max-width: 820px) {
+      .split, .discover-form { grid-template-columns: minmax(0, 1fr); }
+    }
+
+    h2 {
+      margin: 0 0 8px;
+      font-size: 20px;
+      font-weight: 500;
+      letter-spacing: -0.015em;
+      color: var(--text);
+      overflow-wrap: break-word;
+      text-wrap: balance;
+      min-width: 0;
+    }
+
+    .sub {
+      margin: 0 0 20px;
+      font-size: 14px;
+      color: var(--text-soft);
+    }
+
+    label {
+      display: block;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-soft);
+      margin-bottom: 8px;
+    }
+
+    input, select {
+      width: 100%;
+      min-height: 44px;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      background: var(--bg);
+      color: var(--text);
+      padding: 0 12px;
+      font-size: 15px;
+      font-family: var(--font-sans);
+      margin-bottom: 16px;
+      outline: none;
+      transition: border-color 140ms var(--ease);
+    }
+
+    input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; transition: none; }
+    input::placeholder { color: var(--text-muted); }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 44px;
+      padding: 0 16px;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      background: var(--surface-raised);
+      color: var(--text);
+      font-size: 14px;
+      font-weight: 500;
+      font-family: var(--font-sans);
+      text-decoration: none;
+      cursor: pointer;
+      transition: background-color 140ms var(--ease), border-color 140ms var(--ease), color 140ms var(--ease), transform 80ms var(--ease);
+    }
+
+    .btn:hover:not(:disabled) { border-color: var(--line-strong); background: var(--surface-hover); }
+    .btn:active:not(:disabled) { transform: scale(0.98); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .btn.primary {
+      background: var(--text);
+      border-color: var(--text);
+      color: var(--bg);
+    }
+
+    .btn.primary:hover:not(:disabled) {
+      background: var(--primary-hover);
+      border-color: var(--primary-hover);
+    }
+
+    .btn.danger:hover:not(:disabled) {
+      border-color: var(--err-line);
+      color: var(--err);
+    }
+
+    .btn.block { width: 100%; }
+
+    :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+      transition: none;
+    }
+
+    .notice {
+      padding: 12px 16px;
+      border-radius: 8px;
+      font-size: 14px;
+      margin-bottom: 16px;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    .notice.ok { border-color: var(--ok-line); color: var(--ok); }
+    .notice.err { border-color: var(--err-line); color: var(--err); }
+
+    .steps {
+      display: flex;
+      gap: 4px;
+      margin-bottom: 20px;
+    }
+
+    .step {
+      flex: 1;
+      height: 3px;
+      border-radius: 2px;
+      background: var(--line);
+    }
+
+    .step.on { background: var(--accent); }
+
+    .captcha-box {
+      display: flex;
+      align-items: center;
+      padding: 8px;
+      border-radius: 8px;
+      background: var(--captcha-bg);
+      width: fit-content;
+      margin-bottom: 12px;
+    }
+
+    .captcha-box img { display: block; max-height: 52px; border-radius: 4px; }
+
+    .cam-meta {
+      display: grid;
+      grid-template-columns: 72px minmax(0, 1fr);
+      gap: 8px 12px;
+      font-size: 13px;
+      color: var(--text-muted);
+      margin: 12px 0 16px;
+      padding-top: 12px;
+      border-top: 1px solid var(--line);
+    }
+
+    .cam-meta b {
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-weight: 400;
+      font-variant-numeric: tabular-nums;
+      word-break: break-all;
+    }
+
+    .row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .stream-frame {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      background: var(--video-bg);
+      margin-top: 12px;
+      overflow: hidden;
+    }
+
+    .stream-frame iframe { width: 100%; height: 100%; border: 0; display: block; }
+
+    .acct-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--line);
+      font-family: var(--font-mono);
+      font-size: 14px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .acct-row:last-child { border-bottom: 0; }
+
+    .acct-tag {
+      font-family: var(--font-sans);
+      font-size: 13px;
+      color: var(--ok);
+    }
+
+    .empty {
+      padding: 40px 24px;
+      text-align: center;
+      color: var(--text-soft);
+      font-size: 15px;
+    }
+
+    .hide { display: none !important; }
+
+    code {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      color: var(--text);
+      background: var(--surface-raised);
+      padding: 4px 8px;
+      border-radius: 4px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header>
+      <div class="brand">
+        <div class="mark" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="6" width="14" height="12" rx="2"/>
+            <path d="m16 10 6-3v10l-6-3"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-name">MiCam</h1>
+          <div class="brand-sub">Local Xiaomi camera bridge</div>
+        </div>
+      </div>
+      <div class="nav-right">
+        <span class="count-label" id="streamCount">0 cameras</span>
+        <a class="nav-link" href="log.html">Logs</a>
+        <a class="nav-link" href="config.html">Config</a>
+      </div>
+    </header>
+
+    <div id="alert" class="notice hide" role="status"></div>
+
+    <div class="tabs" role="tablist">
+      <button class="tab active" data-tab="cameras" role="tab">Live cameras</button>
+      <button class="tab" data-tab="discover" role="tab">Discover and DID</button>
+      <button class="tab" data-tab="account" role="tab">Xiaomi login</button>
+    </div>
+
+    <section id="tab-cameras">
+      <div id="camerasGrid" class="grid"></div>
+      <div id="camerasEmpty" class="card empty hide">
+        <p style="margin:0 0 16px">No Xiaomi cameras added yet</p>
+        <button class="btn primary" onclick="switchTab('discover')">Discover cameras</button>
+      </div>
+    </section>
+
+    <section id="tab-discover" class="hide">
+      <div class="card" style="margin-bottom:16px">
+        <h2>Find camera DIDs and local IPs</h2>
+        <p class="sub">Pick your account and scan all Xiaomi regions automatically, or select one region</p>
+        <div class="discover-form">
+          <div>
+            <label for="acctSelect">Xiaomi account</label>
+            <select id="acctSelect" style="margin-bottom:0"><option value="">No accounts linked</option></select>
+          </div>
+          <div>
+            <label for="regionSelect">Server region</label>
+            <div class="row">
+              <select id="regionSelect" style="flex:1;min-width:140px;margin-bottom:0">
+                <option value="all">All regions (auto)</option>
+                <option value="in">India (in)</option>
+                <option value="sg">Singapore (sg)</option>
+                <option value="cn">China (cn)</option>
+                <option value="de">Europe (de)</option>
+                <option value="us">United States (us)</option>
+                <option value="ru">Russia (ru)</option>
+                <option value="tw">Taiwan (tw)</option>
+                <option value="i2">India i2 (i2)</option>
+              </select>
+              <button class="btn primary" id="btnScan" onclick="loadDevices()" style="white-space:nowrap">Find cameras</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div id="discoverGrid" class="grid"></div>
+    </section>
+
+    <section id="tab-account" class="hide">
+      <div class="split">
+        <div class="card">
+          <div class="steps" aria-hidden="true">
+            <div class="step on" id="st1"></div>
+            <div class="step" id="st2"></div>
+            <div class="step" id="st3"></div>
+          </div>
+          <h2 id="loginTitle">Sign in to Xiaomi Home</h2>
+          <p class="sub" id="loginSub">Your session token stays in your local config and only requests camera keys and DIDs</p>
+
+          <form id="formCreds" onsubmit="submitCreds(event)">
+            <label for="miUser">Email, phone or Xiaomi ID</label>
+            <input id="miUser" type="text" required autocomplete="username" placeholder="name@example.com" />
+            <label for="miPass">Password</label>
+            <input id="miPass" type="password" required autocomplete="current-password" placeholder="Password" />
+            <button type="submit" class="btn primary block">Continue</button>
+          </form>
+
+          <form id="formCaptcha" class="hide" onsubmit="submitCaptcha(event)">
+            <div class="captcha-box" id="captchaBox"></div>
+            <label for="miCaptcha">Captcha code</label>
+            <input id="miCaptcha" type="text" required autocomplete="off" placeholder="Enter characters" />
+            <div class="row">
+              <button type="button" class="btn" onclick="resetLogin()">Back</button>
+              <button type="submit" class="btn primary" style="flex:1">Verify captcha</button>
+            </div>
+          </form>
+
+          <form id="formVerify" class="hide" onsubmit="submitVerify(event)">
+            <p class="sub" id="verifyTarget" style="margin-bottom:12px"></p>
+            <label for="miVerify">Verification code</label>
+            <input id="miVerify" type="text" inputmode="numeric" required autocomplete="one-time-code" placeholder="6-digit code" />
+            <div class="row">
+              <button type="button" class="btn" onclick="resetLogin()">Back</button>
+              <button type="submit" class="btn primary" style="flex:1">Verify code</button>
+            </div>
+          </form>
+          <p class="sub" style="margin:16px 0 0;font-size:13px;color:var(--text-muted)">Built &amp; customized by <a href="https://github.com/ayush019z" target="_blank" rel="noopener noreferrer" style="color:var(--text-soft);text-decoration:none">ayush019z</a></p>
+        </div>
+
+        <div class="card">
+          <h2>Saved tokens</h2>
+          <p class="sub" style="margin-bottom:8px">Accounts currently stored in your local config</p>
+          <div id="linkedList" style="color:var(--text-muted);font-size:14px;padding:12px 0">Loading…</div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const ALL_REGIONS = ["in", "sg", "cn", "de", "us", "ru", "tw", "i2"];
+    const $ = (id) => document.getElementById(id);
+
+    function showAlert(msg, type = "ok") {
+      const el = $("alert");
+      el.textContent = msg;
+      el.className = "notice " + type;
+      clearTimeout(window.__alertTimer);
+      window.__alertTimer = setTimeout(() => el.classList.add("hide"), 4500);
+    }
+
+    function switchTab(name) {
+      document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("active", b.dataset.tab === name));
+      ["cameras", "discover", "account"].forEach((t) => $("tab-" + t).classList.toggle("hide", t !== name));
+      if (name === "cameras") loadStreams();
+      if (name === "discover" || name === "account") loadAccounts();
+    }
+
+    document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () => switchTab(b.dataset.tab)));
+
+    function copyText(text, label = "Copied") {
+      navigator.clipboard?.writeText(text).then(() => showAlert(label + " copied")).catch(() => {});
+    }
+
+    async function loadStreams() {
+      try {
+        const res = await fetch("api/streams", { cache: "no-store" });
+        const data = await res.json();
+        const names = Object.keys(data || {});
+        $("streamCount").textContent = `${names.length} camera${names.length === 1 ? "" : "s"}`;
+        const grid = $("camerasGrid");
+        const empty = $("camerasEmpty");
+        if (!names.length) {
+          grid.innerHTML = "";
+          empty.classList.remove("hide");
+          return;
+        }
+        empty.classList.add("hide");
+        grid.innerHTML = names.map((name) => {
+          const enc = encodeURIComponent(name);
+          const rtspUrl = `rtsp://${location.hostname}:8554/${name}`;
+          const info = data[name] || {};
+          const producers = Array.isArray(info.producers) ? info.producers : [];
+          const hasLiveProducer = producers.some((p) => p && (p.bytes_recv > 0 || p.medias?.length));
+          const codecs = producers
+            .flatMap((p) => (Array.isArray(p?.medias) ? p.medias : []))
+            .map((m) => String(m).split(",")[1]?.trim() || String(m).split(" ")[0])
+            .filter(Boolean)
+            .slice(0, 2)
+            .join(" / ");
+          const statusLabel = hasLiveProducer
+            ? (codecs ? `Live (${codecs})` : "Live")
+            : "Standby";
+          return `
+            <div class="card">
+              <div class="row" style="justify-content:space-between">
+                <h2 style="margin:0">${escapeHtml(name)}</h2>
+                <span class="acct-tag" style="color:${hasLiveProducer ? "var(--ok)" : "var(--text-muted)"}">${escapeHtml(statusLabel)}</span>
+              </div>
+              <div class="stream-frame">
+                <iframe src="stream.html?src=${enc}&mode=mse,webrtc,hls,mjpeg" allow="autoplay; microphone" loading="lazy"></iframe>
+              </div>
+              <div class="row" style="margin-top:12px">
+                <a class="btn primary" style="flex:1" href="stream.html?src=${enc}&mode=mse,webrtc,hls,mjpeg" target="_blank">Fullscreen</a>
+                <a class="btn" href="api/frame.jpeg?src=${enc}" target="_blank">Snapshot</a>
+                <button class="btn" onclick="copyText('${escapeJs(rtspUrl)}', 'RTSP URL')">Copy RTSP</button>
+                <button class="btn danger" onclick="deleteStream('${escapeJs(name)}')">Remove</button>
+              </div>
+            </div>`;
+        }).join("");
+      } catch (e) {
+        showAlert("Failed to load streams: " + e.message, "err");
+      }
+    }
+
+    async function deleteStream(name) {
+      const res = await fetch(`api/streams?src=${encodeURIComponent(name)}`, { method: "DELETE" });
+      if (res.ok) {
+        showAlert(`Removed ${name}`);
+        loadStreams();
+      } else {
+        showAlert("Could not remove stream", "err");
+      }
+    }
+
+    async function loadAccounts() {
+      try {
+        const res = await fetch("api/xiaomi", { cache: "no-store" });
+        const users = await res.json();
+        const sel = $("acctSelect");
+        const list = $("linkedList");
+        if (!Array.isArray(users) || !users.length) {
+          sel.innerHTML = `<option value="">No accounts linked</option>`;
+          list.innerHTML = `<p class="sub" style="margin:8px 0 0">No Xiaomi accounts saved yet</p>`;
+          return;
+        }
+        sel.innerHTML = users.map((u) => `<option value="${escapeHtml(u)}">ID ${escapeHtml(u)}</option>`).join("");
+        list.innerHTML = users.map((u) => `
+          <div class="acct-row">
+            <span>${escapeHtml(u)}</span>
+            <button class="btn danger" style="min-height:36px;padding:0 12px;font-size:13px" onclick="removeAccount('${escapeJs(u)}')">Unlink</button>
+          </div>
+        `).join("");
+      } catch (e) {
+        showAlert("Failed to load accounts: " + e.message, "err");
+      }
+    }
+
+    async function removeAccount(id) {
+      const res = await fetch(`api/xiaomi?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+      if (res.ok) {
+        showAlert(`Unlinked ${id}`);
+        loadAccounts();
+      } else {
+        showAlert("Could not unlink account", "err");
+      }
+    }
+
+    async function loadDevices() {
+      const id = $("acctSelect").value;
+      const chosen = $("regionSelect").value;
+      if (!id) {
+        showAlert("Sign in to a Xiaomi account first", "err");
+        switchTab("account");
+        return;
+      }
+      const regions = chosen === "all" ? ALL_REGIONS : [chosen];
+      $("btnScan").disabled = true;
+      $("btnScan").textContent = chosen === "all" ? "Scanning…" : "Loading…";
+      try {
+        const seen = new Set();
+        const sources = [];
+        await Promise.all(regions.map(async (r) => {
+          try {
+            const res = await fetch(`api/xiaomi?id=${encodeURIComponent(id)}&region=${encodeURIComponent(r)}`, { cache: "no-store" });
+            if (!res.ok) return;
+            const data = await res.json();
+            for (const s of data?.sources || []) {
+              const u = new URL(s.url);
+              const did = u.searchParams.get("did") || s.url;
+              if (seen.has(did)) continue;
+              seen.add(did);
+              sources.push({ ...s, region: r });
+            }
+          } catch {}
+        }));
+
+        const grid = $("discoverGrid");
+        if (!sources.length) {
+          grid.innerHTML = `<div class="card empty">No cameras found in ${chosen === "all" ? "any region" : `<code>${escapeHtml(chosen)}</code>`}</div>`;
+          return;
+        }
+        grid.innerHTML = sources.map((s, idx) => {
+          const u = new URL(s.url);
+          const did = u.searchParams.get("did") || "";
+          const model = u.searchParams.get("model") || "";
+          const ip = u.hostname || "";
+          const safeName = (s.name || `camera_${idx + 1}`).toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+          return `
+            <div class="card">
+              <h2>${escapeHtml(s.name || "Camera")}</h2>
+              <div class="cam-meta">
+                <span>Region</span><b>${escapeHtml(s.region)}</b>
+                <span>Model</span><b>${escapeHtml(model || "Unknown")}</b>
+                <span>DID</span><b>${escapeHtml(did)}</b>
+                <span>IP</span><b>${escapeHtml(ip)}</b>
+              </div>
+              <label for="q_${idx}">Stream quality</label>
+              <select id="q_${idx}">
+                <option value="">Default (HD / 2)</option>
+                <option value="hd">HD (subtype=hd)</option>
+                <option value="sd">SD (subtype=sd)</option>
+                <option value="auto">Auto (subtype=auto)</option>
+              </select>
+              <div class="row">
+                <button class="btn primary" style="flex:1" onclick="addCamera('${escapeJs(safeName)}', '${escapeJs(s.url)}', 'q_${idx}')">Add camera</button>
+                <button class="btn" onclick="copyText('${escapeJs(did)}', 'DID')">Copy DID</button>
+              </div>
+            </div>`;
+        }).join("");
+        showAlert(`Found ${sources.length} camera${sources.length === 1 ? "" : "s"}`);
+      } catch (e) {
+        showAlert("Discovery failed: " + e.message, "err");
+      } finally {
+        $("btnScan").disabled = false;
+        $("btnScan").textContent = "Find cameras";
+      }
+    }
+
+    async function addCamera(name, baseUrl, selectId) {
+      const q = $(selectId)?.value || "";
+      const finalUrl = q ? `${baseUrl}&subtype=${encodeURIComponent(q)}` : baseUrl;
+      const res = await fetch(`api/streams?name=${encodeURIComponent(name)}&src=${encodeURIComponent(finalUrl)}`, { method: "PUT" });
+      if (res.ok) {
+        showAlert(`Added ${name}`);
+        switchTab("cameras");
+      } else {
+        showAlert("Failed to add camera: " + (await res.text()), "err");
+      }
+    }
+
+    function setLoginStep(step) {
+      $("formCreds").classList.toggle("hide", step !== 1);
+      $("formCaptcha").classList.toggle("hide", step !== 2);
+      $("formVerify").classList.toggle("hide", step !== 3);
+      $("st1").classList.toggle("on", step >= 1);
+      $("st2").classList.toggle("on", step >= 2);
+      $("st3").classList.toggle("on", step >= 3);
+    }
+
+    function resetLogin() {
+      setLoginStep(1);
+      $("loginTitle").textContent = "Sign in to Xiaomi Home";
+      $("loginSub").textContent = "Your session token stays in your local config and only requests camera keys and DIDs";
+    }
+
+    async function postAuth(params) {
+      const res = await fetch("api/xiaomi", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams(params).toString(),
+      });
+      if (res.ok) {
+        showAlert("Xiaomi account connected");
+        resetLogin();
+        await loadAccounts();
+        switchTab("discover");
+        return;
+      }
+      if (res.status === 401) {
+        const data = await res.json().catch(() => ({}));
+        if (data.captcha) {
+          const box = $("captchaBox");
+          box.innerHTML = "";
+          const img = document.createElement("img");
+          img.alt = "Xiaomi captcha";
+          img.src = "data:image/jpeg;base64," + data.captcha;
+          box.appendChild(img);
+          $("miCaptcha").value = "";
+          $("loginTitle").textContent = "Complete captcha";
+          $("loginSub").textContent = "Enter the characters shown by Xiaomi";
+          setLoginStep(2);
+          return;
+        }
+        if (data.verify_email || data.verify_phone) {
+          $("verifyTarget").textContent = data.verify_email
+            ? `Code sent to ${data.verify_email}`
+            : `Code sent to ${data.verify_phone}`;
+          $("miVerify").value = "";
+          $("loginTitle").textContent = "Two-factor verification";
+          $("loginSub").textContent = "Enter the one-time code sent by Xiaomi";
+          setLoginStep(3);
+          return;
+        }
+      }
+      showAlert("Login error: " + (await res.text()), "err");
+    }
+
+    function submitCreds(e) {
+      e.preventDefault();
+      postAuth({ username: $("miUser").value.trim(), password: $("miPass").value });
+    }
+    function submitCaptcha(e) {
+      e.preventDefault();
+      postAuth({ captcha: $("miCaptcha").value.trim() });
+    }
+    function submitVerify(e) {
+      e.preventDefault();
+      postAuth({ verify: $("miVerify").value.trim() });
+    }
+
+    function escapeHtml(s) {
+      return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+    function escapeJs(s) {
+      return String(s ?? "").replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+    }
+
+    loadStreams();
+    loadAccounts();
+  </script>
+</body>
+</html>

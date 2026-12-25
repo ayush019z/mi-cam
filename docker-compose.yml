@@ -1,0 +1,10 @@
+services:
+  micam:
+    build: .
+    container_name: micam
+    network_mode: host
+    restart: unless-stopped
+    volumes:
+      - ./data:/data
+    environment:
+      - TZ=Asia/Kolkata
