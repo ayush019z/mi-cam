@@ -8,6 +8,8 @@ A lightweight, **Xiaomi-only** local camera streaming & DID discovery server ext
 
 No 20 other camera brands, no YAML hunting for DIDs or regions — runs on an old Android phone via Termux, a Raspberry Pi, or Docker in one command.
 
+![MiCam Xiaomi Login Wizard](docs/login.png)
+
 ## Downloads
 
 Grab prebuilt binaries from the [latest release](https://github.com/ayush019z/mi-cam/releases/latest):
