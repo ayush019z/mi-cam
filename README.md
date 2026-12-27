@@ -48,6 +48,7 @@ go build -o micam .
 ## Features
 - **Step-by-step Xiaomi Login Wizard** — Captcha + 2FA (`email` / `phone`) built into the UI.
 - **Auto-scan All Regions** — scans `in`, `sg`, `cn`, `de`, `us`, `ru`, `tw`, `i2` in parallel and deduplicates cameras by DID.
+- **All-Device DID, IP & Token Extractor** — toggle **Include non-camera devices** (or call `GET /api/xiaomi?id=<userID>&region=<region>&all=1`) to grab local `miIO` tokens, DIDs, and IPs for other Xiaomi devices like air fryers, fans, lights, plugs, and vacuums (masked in UI with one-click copy).
 - **Account Management** — link/unlink Xiaomi accounts (`DELETE /api/xiaomi?id=<userID>`) directly from the UI.
 - **Live Stream Status** — displays active codec/status (`Live` / `Standby`) per camera.
 - **Full Local Streaming Pipeline** — MSE WebSocket, WebRTC, HLS, MJPEG, Snapshots, RTSP (`:8554`), and two-way audio.

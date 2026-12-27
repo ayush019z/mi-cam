@@ -281,6 +281,39 @@ func apiDeviceList(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 
+		includeAll := query.Get("all") == "1"
+		if includeAll {
+			type fullDevice struct {
+				Name     string `json:"name"`
+				Did      string `json:"did"`
+				Model    string `json:"model"`
+				MAC      string `json:"mac"`
+				IP       string `json:"ip"`
+				Token    string `json:"token"`
+				IsCamera bool   `json:"isCamera"`
+				URL      string `json:"url,omitempty"`
+			}
+			out := make([]fullDevice, 0, len(v.List))
+			for _, device := range v.List {
+				isCam := device.HasCamera()
+				item := fullDevice{
+					Name:     device.Name,
+					Did:      device.Did,
+					Model:    device.Model,
+					MAC:      device.MAC,
+					IP:       device.IP,
+					Token:    device.Token,
+					IsCamera: isCam,
+				}
+				if isCam {
+					item.URL = fmt.Sprintf("xiaomi://%s:%s@%s?did=%s&model=%s", user, region, device.IP, device.Did, device.Model)
+				}
+				out = append(out, item)
+			}
+			api.ResponseJSON(w, out)
+			return nil
+		}
+
 		var items []*api.Source
 
 		for _, device := range v.List {
@@ -309,6 +342,7 @@ type Device struct {
 	Model string `json:"model"`
 	MAC   string `json:"mac"`
 	IP    string `json:"localip"`
+	Token string `json:"token"`
 }
 
 func (d *Device) HasCamera() bool {

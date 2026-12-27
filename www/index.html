@@ -476,6 +476,12 @@
             </div>
           </div>
         </div>
+        <div class="row" style="margin-top:16px">
+          <label style="display:inline-flex;align-items:center;gap:8px;margin:0;cursor:pointer">
+            <input type="checkbox" id="showAllDevices" style="width:18px;height:18px;min-height:18px;margin:0" />
+            <span>Include non-camera devices (show DID, IP and local miIO token)</span>
+          </label>
+        </div>
       </div>
       <div id="discoverGrid" class="grid"></div>
     </section>
@@ -652,6 +658,7 @@
     async function loadDevices() {
       const id = $("acctSelect").value;
       const chosen = $("regionSelect").value;
+      const showAll = $("showAllDevices")?.checked === true;
       if (!id) {
         showAlert("Sign in to a Xiaomi account first", "err");
         switchTab("account");
@@ -662,56 +669,77 @@
       $("btnScan").textContent = chosen === "all" ? "Scanning…" : "Loading…";
       try {
         const seen = new Set();
-        const sources = [];
+        const items = [];
         await Promise.all(regions.map(async (r) => {
           try {
-            const res = await fetch(`api/xiaomi?id=${encodeURIComponent(id)}&region=${encodeURIComponent(r)}`, { cache: "no-store" });
+            const url = `api/xiaomi?id=${encodeURIComponent(id)}&region=${encodeURIComponent(r)}${showAll ? "&all=1" : ""}`;
+            const res = await fetch(url, { cache: "no-store" });
             if (!res.ok) return;
             const data = await res.json();
-            for (const s of data?.sources || []) {
-              const u = new URL(s.url);
-              const did = u.searchParams.get("did") || s.url;
-              if (seen.has(did)) continue;
-              seen.add(did);
-              sources.push({ ...s, region: r });
+            if (showAll && Array.isArray(data)) {
+              for (const d of data) {
+                const key = d.did || `${d.name}-${d.ip}`;
+                if (seen.has(key)) continue;
+                seen.add(key);
+                items.push({ ...d, region: r });
+              }
+            } else {
+              for (const s of data?.sources || []) {
+                const u = new URL(s.url);
+                const did = u.searchParams.get("did") || s.url;
+                if (seen.has(did)) continue;
+                seen.add(did);
+                items.push({
+                  name: s.name || "Camera",
+                  did,
+                  model: u.searchParams.get("model") || "",
+                  ip: u.hostname || "",
+                  isCamera: true,
+                  url: s.url,
+                  region: r,
+                });
+              }
             }
           } catch {}
         }));
 
         const grid = $("discoverGrid");
-        if (!sources.length) {
-          grid.innerHTML = `<div class="card empty">No cameras found in ${chosen === "all" ? "any region" : `<code>${escapeHtml(chosen)}</code>`}</div>`;
+        if (!items.length) {
+          grid.innerHTML = `<div class="card empty">No ${showAll ? "devices" : "cameras"} found in ${chosen === "all" ? "any region" : `<code>${escapeHtml(chosen)}</code>`}</div>`;
           return;
         }
-        grid.innerHTML = sources.map((s, idx) => {
-          const u = new URL(s.url);
-          const did = u.searchParams.get("did") || "";
-          const model = u.searchParams.get("model") || "";
-          const ip = u.hostname || "";
-          const safeName = (s.name || `camera_${idx + 1}`).toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+        grid.innerHTML = items.map((d, idx) => {
+          const safeName = (d.name || `camera_${idx + 1}`).toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+          const tokenRow = d.token
+            ? `<span>Token</span><b>••••••••${escapeHtml(d.token.slice(-6))}</b>`
+            : "";
           return `
             <div class="card">
-              <h2>${escapeHtml(s.name || "Camera")}</h2>
+              <h2>${escapeHtml(d.name || "Device")}</h2>
               <div class="cam-meta">
-                <span>Region</span><b>${escapeHtml(s.region)}</b>
-                <span>Model</span><b>${escapeHtml(model || "Unknown")}</b>
-                <span>DID</span><b>${escapeHtml(did)}</b>
-                <span>IP</span><b>${escapeHtml(ip)}</b>
+                <span>Type</span><b>${d.isCamera ? "Camera" : "Device"}</b>
+                <span>Region</span><b>${escapeHtml(d.region)}</b>
+                <span>Model</span><b>${escapeHtml(d.model || "Unknown")}</b>
+                <span>DID</span><b>${escapeHtml(d.did || "—")}</b>
+                <span>IP</span><b>${escapeHtml(d.ip || "—")}</b>
+                ${tokenRow}
               </div>
+              ${d.isCamera && d.url ? `
               <label for="q_${idx}">Stream quality</label>
               <select id="q_${idx}">
                 <option value="">Default (HD / 2)</option>
                 <option value="hd">HD (subtype=hd)</option>
                 <option value="sd">SD (subtype=sd)</option>
                 <option value="auto">Auto (subtype=auto)</option>
-              </select>
+              </select>` : ""}
               <div class="row">
-                <button class="btn primary" style="flex:1" onclick="addCamera('${escapeJs(safeName)}', '${escapeJs(s.url)}', 'q_${idx}')">Add camera</button>
-                <button class="btn" onclick="copyText('${escapeJs(did)}', 'DID')">Copy DID</button>
+                ${d.isCamera && d.url ? `<button class="btn primary" style="flex:1" onclick="addCamera('${escapeJs(safeName)}', '${escapeJs(d.url)}', 'q_${idx}')">Add camera</button>` : ""}
+                <button class="btn" onclick="copyText('${escapeJs(d.did || "")}', 'DID')">Copy DID</button>
+                ${d.token ? `<button class="btn" onclick="copyText('${escapeJs(d.token)}', 'Local token')">Copy token</button>` : ""}
               </div>
             </div>`;
         }).join("");
-        showAlert(`Found ${sources.length} camera${sources.length === 1 ? "" : "s"}`);
+        showAlert(`Found ${items.length} ${showAll ? "device" : "camera"}${items.length === 1 ? "" : "s"}`);
       } catch (e) {
         showAlert("Discovery failed: " + e.message, "err");
       } finally {
