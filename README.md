@@ -1,7 +1,7 @@
 # MiCam
 
 [![Build MiCam](https://github.com/ayush019z/mi-cam/actions/workflows/build.yml/badge.svg)](https://github.com/ayush019z/mi-cam/actions/workflows/build.yml)
-[![Latest Release](https://img.shields.io/github/v/release/ayush019z/mi-cam)](https://github.com/ayush019z/mi-cam/releases/latest)
+[![Latest Release](https://img.shields.io/badge/release-v0.1.0-brightgreen.svg)](https://github.com/ayush019z/mi-cam/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 A lightweight, **Xiaomi-only** local camera streaming & DID discovery server extracted from [`AlexxIT/go2rtc`](https://github.com/AlexxIT/go2rtc) (MIT License) with a redesigned web UI.
